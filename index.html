@@ -90,6 +90,61 @@
       opacity: 1;
     }
 
+    /* Quiz decision tree */
+    #quiz {
+      min-height: 180px;
+    }
+
+    #quiz-question {
+      color: #ff4d6d;
+      font-size: 22px;
+      margin-bottom: 24px;
+      min-height: 60px;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .quiz-options button {
+      background-color: #ffe3ec;
+      color: #c9184a;
+      font-size: 16px;
+      padding: 12px 20px;
+      width: 100%;
+      transition: transform 0.1s, background-color 0.2s;
+    }
+
+    .quiz-options button:hover {
+      background-color: #ffc2d4;
+      transform: scale(1.03);
+    }
+
+    #quiz-progress {
+      margin-top: 18px;
+      font-size: 13px;
+      color: #ff8fab;
+      letter-spacing: 2px;
+    }
+
+    /* Proposal hidden until the quiz completes */
+    #proposal {
+      display: none;
+    }
+
+    #proposal.visible {
+      display: block;
+      animation: fadeIn 0.5s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
     canvas {
       position: fixed;
       top: 0;
@@ -103,18 +158,118 @@
   <canvas id="confetti"></canvas>
 
   <div class="container">
-    <h1>Shrav, will you be my Valentine? 💖</h1>
-
-    <div class="buttons">
-      <button id="yes">YES</button>
-      <button id="no">NO</button>
+    <div id="quiz">
+      <div id="quiz-question"></div>
+      <div class="quiz-options"></div>
+      <div id="quiz-progress"></div>
     </div>
 
-    <div id="message">Yayyy! 💘🥰</div>
-    <div id="sad">😢</div>
+    <div id="proposal">
+      <h1>Shrav, will you be my Valentine? 💖</h1>
+
+      <div class="buttons">
+        <button id="yes">YES</button>
+        <button id="no">NO</button>
+      </div>
+
+      <div id="message">Yayyy! 💘🥰</div>
+      <div id="sad">😢</div>
+    </div>
   </div>
 
   <script>
+    /* ---------- Decision tree quiz ---------- */
+    // Each node has a question and options. An option's `next` points to
+    // another node id, or "PROPOSAL" to reveal the YES/NO question.
+    const tree = {
+      start: {
+        q: "Hey Shrav! 💭 A few quick questions first... ready?",
+        options: [
+          { label: "Of course! 💕", next: "mood" },
+          { label: "...go on then 😏", next: "mood" }
+        ]
+      },
+      mood: {
+        q: "How are you feeling today?",
+        options: [
+          { label: "Happy 😊", next: "dateLively" },
+          { label: "Excited 🤩", next: "dateLively" },
+          { label: "Tired 😴", next: "dateCozy" },
+          { label: "A little nervous 😳", next: "dateCozy" }
+        ]
+      },
+      dateLively: {
+        q: "Love that energy! What's your ideal date?",
+        options: [
+          { label: "Dinner out 🍝", next: "treat" },
+          { label: "A movie 🎬", next: "treat" },
+          { label: "Walk in the park 🌳", next: "treat" }
+        ]
+      },
+      dateCozy: {
+        q: "Let's keep it cozy then. Pick one:",
+        options: [
+          { label: "Netflix & snacks 🍿", next: "treat" },
+          { label: "Coffee & a long chat ☕", next: "treat" },
+          { label: "Stargazing 🌌", next: "treat" }
+        ]
+      },
+      treat: {
+        q: "Most important question... sweet or savory?",
+        options: [
+          { label: "Sweet 🍫", next: "almost" },
+          { label: "Savory 🍕", next: "almost" },
+          { label: "Both, obviously 😋", next: "almost" }
+        ]
+      },
+      almost: {
+        q: "Perfect answers, every one. One last thing...",
+        options: [
+          { label: "I'm ready 💖", next: "PROPOSAL" }
+        ]
+      }
+    };
+
+    const quiz = document.getElementById("quiz");
+    const quizQuestion = document.getElementById("quiz-question");
+    const quizOptions = document.querySelector(".quiz-options");
+    const quizProgress = document.getElementById("quiz-progress");
+    const proposal = document.getElementById("proposal");
+
+    let answeredCount = 0;
+    const totalSteps = 5; // start, mood, date, treat, almost
+
+    function renderNode(id) {
+      const node = tree[id];
+      quizQuestion.textContent = node.q;
+      quizOptions.innerHTML = "";
+      node.options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.textContent = opt.label;
+        btn.addEventListener("click", () => choose(opt.next));
+        quizOptions.appendChild(btn);
+      });
+      quizProgress.textContent =
+        "💗".repeat(answeredCount) + "🤍".repeat(Math.max(0, totalSteps - answeredCount));
+    }
+
+    function choose(next) {
+      answeredCount++;
+      if (next === "PROPOSAL") {
+        revealProposal();
+      } else {
+        renderNode(next);
+      }
+    }
+
+    function revealProposal() {
+      quiz.style.display = "none";
+      proposal.classList.add("visible");
+    }
+
+    renderNode("start");
+
+    /* ---------- Proposal interactions ---------- */
     const noBtn = document.getElementById("no");
     const sad = document.getElementById("sad");
     const message = document.getElementById("message");

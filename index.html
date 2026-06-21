@@ -130,6 +130,12 @@
       letter-spacing: 2px;
     }
 
+    #recap {
+      color: #c9184a;
+      font-size: 16px;
+      margin: -10px 0 24px;
+    }
+
     /* Proposal hidden until the quiz completes */
     #proposal {
       display: none;
@@ -166,6 +172,7 @@
 
     <div id="proposal">
       <h1>Shrav, will you be my Valentine? 💖</h1>
+      <p id="recap"></p>
 
       <div class="buttons">
         <button id="yes">YES</button>
@@ -237,32 +244,50 @@
     const proposal = document.getElementById("proposal");
 
     let answeredCount = 0;
+    let currentNode = null;
     const totalSteps = 5; // start, mood, date, treat, almost
+    // Remembers what was picked at each step so the ending can be personalized.
+    const answers = {};
 
     function renderNode(id) {
+      currentNode = id;
       const node = tree[id];
       quizQuestion.textContent = node.q;
       quizOptions.innerHTML = "";
       node.options.forEach(opt => {
         const btn = document.createElement("button");
         btn.textContent = opt.label;
-        btn.addEventListener("click", () => choose(opt.next));
+        btn.addEventListener("click", () => choose(opt));
         quizOptions.appendChild(btn);
       });
       quizProgress.textContent =
         "💗".repeat(answeredCount) + "🤍".repeat(Math.max(0, totalSteps - answeredCount));
     }
 
-    function choose(next) {
+    function choose(opt) {
+      answers[currentNode] = opt.label;
       answeredCount++;
-      if (next === "PROPOSAL") {
+      if (opt.next === "PROPOSAL") {
         revealProposal();
       } else {
-        renderNode(next);
+        renderNode(opt.next);
       }
     }
 
+    // Builds a recap from whatever path the user took through the tree.
+    function buildRecap() {
+      const date = answers.dateLively || answers.dateCozy;
+      const treat = answers.treat;
+      const parts = [];
+      if (date) parts.push(date.toLowerCase());
+      if (treat) parts.push("something " + treat.toLowerCase());
+      if (!parts.length) return "";
+      return "Sounds like the perfect day: " + parts.join(" and ") + " 💕";
+    }
+
     function revealProposal() {
+      const recap = document.getElementById("recap");
+      recap.textContent = buildRecap();
       quiz.style.display = "none";
       proposal.classList.add("visible");
     }
@@ -299,6 +324,10 @@
     });
 
     document.getElementById("yes").addEventListener("click", () => {
+      const date = answers.dateLively || answers.dateCozy;
+      message.textContent = date
+        ? "Yayyy! Can't wait for " + date.toLowerCase() + " with you 💘🥰"
+        : "Yayyy! 💘🥰";
       message.classList.add("visible");
       startConfetti();
     });

@@ -44,11 +44,16 @@
       border-radius: 30px;
       border: none;
       cursor: pointer;
+      transition: transform 0.1s;
     }
 
     #yes {
       background-color: #ff4d6d;
       color: white;
+    }
+
+    #yes:hover {
+      transform: scale(1.05);
     }
 
     #no {
@@ -63,13 +68,26 @@
       margin-top: 20px;
       font-size: 24px;
       color: #ff4d6d;
-      display: none;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      pointer-events: none;
+    }
+
+    #message.visible {
+      opacity: 1;
+      transform: scale(1);
     }
 
     #sad {
       font-size: 30px;
       margin-top: 10px;
-      display: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    #sad.visible {
+      opacity: 1;
     }
 
     canvas {
@@ -99,66 +117,112 @@
   <script>
     const noBtn = document.getElementById("no");
     const sad = document.getElementById("sad");
+    const message = document.getElementById("message");
 
     function moveNo() {
       const container = document.querySelector(".container");
-      const cRect = container.getBoundingClientRect();
-      const bRect = noBtn.getBoundingClientRect();
+      const style = getComputedStyle(container);
+      const paddingLeft = parseFloat(style.paddingLeft);
+      const paddingTop = parseFloat(style.paddingTop);
+      const paddingRight = parseFloat(style.paddingRight);
+      const paddingBottom = parseFloat(style.paddingBottom);
 
-      const maxX = cRect.width - bRect.width;
-      const maxY = cRect.height - bRect.height - 60;
+      const maxX = container.clientWidth - paddingLeft - paddingRight - noBtn.offsetWidth;
+      const maxY = container.clientHeight - paddingTop - paddingBottom - noBtn.offsetHeight;
 
-      noBtn.style.left = Math.random() * maxX + "px";
-      noBtn.style.top = Math.random() * maxY + "px";
+      noBtn.style.left = (paddingLeft + Math.random() * maxX) + "px";
+      noBtn.style.top = (paddingTop + Math.random() * maxY) + "px";
     }
 
-    // Dodge behavior
     noBtn.addEventListener("mouseenter", moveNo);
-    noBtn.addEventListener("touchstart", moveNo);
+    noBtn.addEventListener("touchstart", moveNo, { passive: true });
 
-    // Sad emoji tease
     noBtn.addEventListener("click", () => {
-      sad.style.display = "block";
-      setTimeout(() => sad.style.display = "none", 800);
+      sad.classList.add("visible");
+      setTimeout(() => sad.classList.remove("visible"), 800);
       moveNo();
     });
 
-    // YES button
     document.getElementById("yes").addEventListener("click", () => {
-      document.getElementById("message").style.display = "block";
+      message.classList.add("visible");
       startConfetti();
     });
 
-    // 🎉 Confetti Logic
+    // Confetti
     const canvas = document.getElementById("confetti");
     const ctx = canvas.getContext("2d");
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      canvas.style.width = window.innerWidth + "px";
+      canvas.style.height = window.innerHeight + "px";
+      ctx.scale(dpr, dpr);
+    }
+
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
 
     let pieces = [];
+    let animationId = null;
 
     function startConfetti() {
+      if (animationId) cancelAnimationFrame(animationId);
       pieces = [];
+      const w = window.innerWidth;
+      const h = window.innerHeight;
       for (let i = 0; i < 150; i++) {
         pieces.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height - canvas.height,
+          x: Math.random() * w,
+          y: Math.random() * h - h,
           size: Math.random() * 8 + 4,
           speed: Math.random() * 4 + 2,
-          color: `hsl(${Math.random() * 360},100%,50%)`
+          drift: (Math.random() - 0.5) * 1.5,
+          color: `hsl(${Math.random() * 360},100%,60%)`,
+          shape: Math.random() < 0.5 ? "heart" : "circle"
         });
       }
-      requestAnimationFrame(updateConfetti);
+      animationId = requestAnimationFrame(updateConfetti);
+    }
+
+    function drawHeart(x, y, size) {
+      const s = size / 2;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.5);
+      ctx.bezierCurveTo(s * 0.5, -s * 1.2, s * 1.2, s * 0.2, 0, s);
+      ctx.bezierCurveTo(-s * 1.2, s * 0.2, -s * 0.5, -s * 1.2, 0, -s * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     function updateConfetti() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      const h = window.innerHeight;
+      let active = false;
+
       pieces.forEach(p => {
         ctx.fillStyle = p.color;
-        ctx.fillRect(p.x, p.y, p.size, p.size);
+        if (p.shape === "heart") {
+          drawHeart(p.x, p.y, p.size);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
         p.y += p.speed;
+        p.x += p.drift;
+        if (p.y < h + p.size) active = true;
       });
-      requestAnimationFrame(updateConfetti);
+
+      if (active) {
+        animationId = requestAnimationFrame(updateConfetti);
+      } else {
+        animationId = null;
+      }
     }
   </script>
 </body>
